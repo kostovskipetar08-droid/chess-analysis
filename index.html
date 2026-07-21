@@ -3,12 +3,12 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Wooden Chess Analyzer</title>
+    <title>Advanced Wooden Chess Analyzer</title>
     <!-- Chessboard.js CSS -->
     <link rel="stylesheet" href="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.css">
     <style>
         body {
-            background-color: #2c1e16; /* Dark wood background */
+            background-color: #2c1e16;
             background-image: url('https://www.transparenttextures.com/patterns/wood-pattern.png');
             color: #f4e8d3;
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -22,7 +22,7 @@
             display: flex;
             flex-wrap: wrap;
             gap: 20px;
-            max-width: 900px;
+            max-width: 950px;
             width: 100%;
         }
 
@@ -44,7 +44,7 @@
 
         .main-board {
             flex: 2;
-            min-width: 320px;
+            min-width: 350px;
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -52,32 +52,67 @@
 
         .search-box {
             display: flex;
-            gap: 10px;
-            margin-bottom: 20px;
+            gap: 5px;
+            margin-bottom: 10px;
         }
 
-        input[type="text"] {
-            flex: 1;
+        .search-box select, .search-box input {
             padding: 8px;
-            background-color: #f4e8d3;
-            border: 1px solid #2c1e16;
             border-radius: 4px;
-            color: #2c1e16;
+            border: 1px solid #2c1e16;
+            outline: none;
         }
 
-        button {
+        .search-box select { background-color: #d4a373; font-weight: bold; color: #2c1e16; }
+        .search-box input { flex: 1; background-color: #f4e8d3; color: #2c1e16; }
+
+        .btn-search {
+            width: 100%;
+            margin-bottom: 20px;
             background-color: #8b5a2b;
             color: white;
             border: 1px solid #4a3320;
-            padding: 8px 12px;
+            padding: 10px;
             border-radius: 4px;
             cursor: pointer;
             font-weight: bold;
             transition: background-color 0.2s;
         }
 
-        button:hover {
+        .btn-search:hover, .controls button:hover {
             background-color: #a06b38;
+        }
+
+        .board-wrapper {
+            display: flex;
+            gap: 10px;
+            width: 100%;
+            max-width: 440px;
+            align-items: stretch;
+        }
+
+        #eval-bar-container {
+            width: 24px;
+            background-color: #f4e8d3;
+            border: 2px solid #2c1e16;
+            border-radius: 4px;
+            position: relative;
+            overflow: hidden;
+            flex-shrink: 0;
+            box-shadow: inset 0px 0px 5px rgba(0,0,0,0.5);
+        }
+
+        #eval-fill {
+            width: 100%;
+            height: 50%;
+            background-color: #2b1d14; /* Dark for black advantage */
+            position: absolute;
+            top: 0;
+            transition: height 0.3s ease;
+        }
+
+        #board {
+            flex-grow: 1;
         }
 
         .controls {
@@ -86,6 +121,16 @@
             gap: 10px;
             flex-wrap: wrap;
             justify-content: center;
+        }
+
+        .controls button {
+            background-color: #8b5a2b;
+            color: white;
+            border: 1px solid #4a3320;
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
         }
 
         #game-list {
@@ -103,6 +148,9 @@
             cursor: pointer;
             border-left: 4px solid transparent;
             font-size: 0.9em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
         }
 
         #game-list li:hover {
@@ -110,22 +158,32 @@
             border-left: 4px solid #d4a373;
         }
 
-        .hidden {
-            display: none;
+        .analysis-panel {
+            background: linear-gradient(145deg, #362214, #2c1e16);
+            border: 1px solid #5c3a21;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 20px;
+            width: 100%;
+            box-sizing: border-box;
+            display: flex;
+            justify-content: space-around;
         }
 
+        .analysis-panel div { text-align: center; }
+        .analysis-value { font-size: 1.4em; font-weight: bold; margin-top: 5px; text-shadow: 1px 1px 2px black;}
+        .hidden { display: none; }
+        
         #game-info {
-            margin-top: 20px;
+            margin-top: 15px;
             width: 100%;
             box-sizing: border-box;
             background-color: rgba(0,0,0,0.2);
             padding: 15px;
             border-radius: 8px;
+            font-size: 0.9em;
         }
-        
-        #game-info p {
-            margin: 5px 0;
-        }
+        #game-info p { margin: 5px 0; }
     </style>
 </head>
 <body>
@@ -134,10 +192,14 @@
         <div class="sidebar panel">
             <h2>Player Search</h2>
             <div class="search-box">
-                <input type="text" id="username" placeholder="Chess.com Username">
-                <button onclick="fetchGames()">Find Games</button>
+                <select id="platform">
+                    <option value="chesscom">Chess.com</option>
+                    <option value="lichess">Lichess.org</option>
+                </select>
+                <input type="text" id="username" placeholder="Username">
             </div>
-            <div id="loading" class="hidden">Loading games...</div>
+            <button class="btn-search" onclick="fetchGames()">Find Games</button>
+            <div id="loading" class="hidden" style="text-align:center; color:#d4a373;">Loading games...</div>
             <ul id="game-list">
                 <!-- Games will populate here -->
             </ul>
@@ -145,13 +207,33 @@
 
         <!-- Main Analysis Board -->
         <div class="main-board panel">
-            <div id="board" style="width: 100%; max-width: 400px;"></div>
+            <div class="board-wrapper">
+                <!-- Dynamic Evaluation Bar -->
+                <div id="eval-bar-container">
+                    <div id="eval-fill"></div>
+                </div>
+                <div id="board"></div>
+            </div>
+            
             <div class="controls">
                 <button onclick="goToStart()">|&lt; Start</button>
                 <button onclick="prevMove()">&lt; Prev</button>
                 <button onclick="nextMove()">Next &gt;</button>
                 <button onclick="goToEnd()">End &gt;|</button>
             </div>
+
+            <!-- Engine Analysis Output -->
+            <div class="analysis-panel">
+                <div>
+                    <div>Stockfish Eval</div>
+                    <div id="eval-text" class="analysis-value">Loading...</div>
+                </div>
+                <div>
+                    <div>Move Quality</div>
+                    <div id="move-quality" class="analysis-value">-</div>
+                </div>
+            </div>
+
             <div id="game-info">
                 <p><strong>White:</strong> <span id="white-player">-</span></p>
                 <p><strong>Black:</strong> <span id="black-player">-</span></p>
@@ -160,11 +242,9 @@
         </div>
     </div>
 
-    <!-- jQuery (Required for Chessboard.js) -->
+    <!-- Libraries -->
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-    <!-- Chessboard.js -->
     <script src="https://unpkg.com/@chrisoakman/chessboardjs@1.0.0/dist/chessboard-1.0.0.min.js"></script>
-    <!-- Chess.js (Chess logic and PGN parsing) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
     
     <!-- Custom Script -->
@@ -172,66 +252,103 @@
         let board = null;
         let game = new Chess();
         let moveHistory = [];
+        let evalHistory = []; // Stores the engine eval after every move
         let currentMoveIndex = -1;
 
-        // Initialize the board
+        // Stockfish Web Worker
+        let engine = null;
+        let engineLoaded = false;
+
+        // 1. Initialize Stockfish Engine via Web Worker
+        fetch('https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js')
+            .then(r => r.text())
+            .then(text => {
+                const blob = new Blob([text], {type: 'application/javascript'});
+                engine = new Worker(URL.createObjectURL(blob));
+                
+                engine.onmessage = function(event) {
+                    const line = event.data;
+                    if (line === 'uciok') {
+                        engineLoaded = true;
+                        document.getElementById('eval-text').innerText = "0.00";
+                        analyzePosition();
+                    }
+                    if (line.includes("score cp") || line.includes("score mate")) {
+                        parseEval(line);
+                    }
+                };
+                engine.postMessage('uci');
+            }).catch(err => {
+                document.getElementById('eval-text').innerText = "Engine Error";
+                console.error("Stockfish Error:", err);
+            });
+
+        // 2. Initialize the UI board
         const config = {
             pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png',
             position: 'start',
             showNotation: true
         };
         board = Chessboard('board', config);
-
-        // Make the board responsive to window resizing
         $(window).resize(board.resize);
 
-        // Fetch games from Chess.com API
+        // 3. Fetch Games from selected Platform
         async function fetchGames() {
             const username = document.getElementById('username').value.trim();
+            const platform = document.getElementById('platform').value;
             if (!username) return alert("Please enter a username.");
 
             const loading = document.getElementById('loading');
             const gameList = document.getElementById('game-list');
-            
             loading.classList.remove('hidden');
             gameList.innerHTML = '';
 
             try {
-                // 1. Get player's game archives
-                const archiveRes = await fetch(`https://api.chess.com/pub/player/${username}/games/archives`);
-                const archiveData = await archiveRes.json();
-                
-                if (!archiveData.archives || archiveData.archives.length === 0) {
-                    throw new Error("No games found for this user.");
-                }
-
-                // 2. Fetch the most recent month of games
-                const latestArchiveUrl = archiveData.archives[archiveData.archives.length - 1];
-                const gamesRes = await fetch(latestArchiveUrl);
-                const gamesData = await gamesRes.json();
-
-                // 3. Display the last 15 games
-                const recentGames = gamesData.games.reverse().slice(0, 15);
-                
-                if(recentGames.length === 0) {
-                    gameList.innerHTML = '<li>No games played this month.</li>';
-                    return;
-                }
-
-                recentGames.forEach(g => {
-                    const li = document.createElement('li');
-                    const white = g.white.username;
-                    const black = g.black.username;
+                if(platform === 'chesscom') {
+                    const archiveRes = await fetch(`https://api.chess.com/pub/player/${username}/games/archives`);
+                    const archiveData = await archiveRes.json();
+                    if (!archiveData.archives || archiveData.archives.length === 0) throw new Error("No games found.");
                     
-                    // Determine if the searched user won, lost, or drew for visual flavor
-                    let resultText = "";
-                    if(g.pgn) {
-                       li.textContent = `${white} vs ${black}`;
-                       li.onclick = () => loadGame(g);
-                       gameList.appendChild(li);
-                    }
-                });
+                    const latestArchiveUrl = archiveData.archives[archiveData.archives.length - 1];
+                    const gamesRes = await fetch(latestArchiveUrl);
+                    const gamesData = await gamesRes.json();
+                    const recentGames = gamesData.games.reverse().slice(0, 15);
+                    
+                    if(recentGames.length === 0) return gameList.innerHTML = '<li>No games played this month.</li>';
 
+                    recentGames.forEach(g => {
+                        if(g.pgn) {
+                           const li = document.createElement('li');
+                           li.textContent = `♟ ${g.white.username} vs ${g.black.username}`;
+                           li.onclick = () => loadGame(g.pgn, g.white.username, g.black.username);
+                           gameList.appendChild(li);
+                        }
+                    });
+                } else if (platform === 'lichess') {
+                    // Fetch Lichess NDJSON format (Streaming)
+                    const res = await fetch(`https://lichess.org/api/games/user/${username}?max=15&pgnInJson=true`, {
+                        headers: { 'Accept': 'application/x-ndjson' }
+                    });
+                    if(!res.ok) throw new Error("Could not find Lichess user.");
+                    
+                    const text = await res.text();
+                    const lines = text.trim().split('\n');
+                    
+                    if(!text.trim()) return gameList.innerHTML = '<li>No games found.</li>';
+
+                    lines.forEach(line => {
+                        if(!line) return;
+                        const g = JSON.parse(line);
+                        if(g.pgn) {
+                            const whiteUser = g.players.white.user ? g.players.white.user.name : "Anonymous";
+                            const blackUser = g.players.black.user ? g.players.black.user.name : "Anonymous";
+                            const li = document.createElement('li');
+                            li.textContent = `♞ ${whiteUser} vs ${blackUser}`;
+                            li.onclick = () => loadGame(g.pgn, whiteUser, blackUser);
+                            gameList.appendChild(li);
+                        }
+                    });
+                }
             } catch (error) {
                 alert("Error fetching games: " + error.message);
             } finally {
@@ -239,39 +356,115 @@
             }
         }
 
-        // Load a selected game onto the board
-        function loadGame(gameData) {
-            // Reset our logic board and load the PGN
+        // 4. Load selected game onto the board
+        function loadGame(pgnText, whiteName, blackName) {
             game.reset();
+            const success = game.load_pgn(pgnText);
+            if(!success) return alert("Failed to parse this game's PGN data.");
             
-            // Chess.js sometimes has trouble with chess.com's specific PGN headers, so we wrap it
-            const success = game.load_pgn(gameData.pgn);
-            
-            if(!success) {
-                alert("Failed to parse this game's PGN data.");
-                return;
-            }
-            
-            // Extract history of moves to allow stepping forward/backward
             moveHistory = game.history();
+            evalHistory = new Array(moveHistory.length + 1).fill(null);
             
-            // Reset board to starting position
             game.reset();
             board.position(game.fen());
             currentMoveIndex = -1;
 
-            // Update UI text
-            document.getElementById('white-player').textContent = gameData.white.username;
-            document.getElementById('black-player').textContent = gameData.black.username;
+            document.getElementById('white-player').textContent = whiteName;
+            document.getElementById('black-player').textContent = blackName;
+            document.getElementById('game-result').textContent = game.header().Result || "Unknown";
             
-            // Determine result from PGN headers if available
-            const header = game.header();
-            document.getElementById('game-result').textContent = header.Result || "Unknown";
+            analyzePosition();
         }
 
-        // Controls logic
+        // 5. Engine & Analysis Logic
+        function analyzePosition() {
+            if(engine && engineLoaded) {
+                // Stop any ongoing analysis and start fresh on the current FEN
+                engine.postMessage("stop");
+                engine.postMessage("position fen " + game.fen());
+                engine.postMessage("go depth 14"); // Depth 14 provides strong instant evaluations
+            }
+        }
+
+        function parseEval(line) {
+            const matchCp = line.match(/score cp (-?\d+)/);
+            const matchMate = line.match(/score mate (-?\d+)/);
+            let evalScore = 0;
+            let evalText = "";
+            const isWhiteToMove = game.turn() === 'w';
+
+            // Extract the mathematical advantage
+            if(matchMate) {
+                let mateIn = parseInt(matchMate[1], 10);
+                let wMateIn = isWhiteToMove ? mateIn : -mateIn;
+                evalText = wMateIn > 0 ? `M${wMateIn}` : `-M${Math.abs(wMateIn)}`;
+                evalScore = wMateIn > 0 ? 10000 : -10000;
+            } else if(matchCp) {
+                let cp = parseInt(matchCp[1], 10);
+                let wCp = isWhiteToMove ? cp : -cp;
+                evalScore = wCp;
+                evalText = (wCp > 0 ? "+" : "") + (wCp / 100).toFixed(2);
+            }
+
+            // Update UI elements
+            document.getElementById("eval-text").innerText = evalText;
+            updateEvalBar(evalScore);
+
+            // Record and compare evaluations to calculate Move Quality
+            let positionIndex = currentMoveIndex + 1;
+            evalHistory[positionIndex] = evalScore;
+
+            if (positionIndex > 0 && evalHistory[positionIndex - 1] !== null) {
+                let prevEval = evalHistory[positionIndex - 1];
+                let diff = evalScore - prevEval;
+                let playerMovedWhite = (currentMoveIndex % 2 === 0);
+                
+                // If white moved, positive difference is good. If black, negative is good.
+                let cpLoss = playerMovedWhite ? -diff : diff; 
+                
+                let moveQuality = "";
+                let moveQualityColor = "white";
+
+                // Heuristic Classification
+                if (Math.abs(evalScore) > 9000 && Math.abs(prevEval) < 9000) {
+                    let mateForWhite = (evalScore > 0);
+                    if (playerMovedWhite === mateForWhite) {
+                        moveQuality = "★ Brilliant"; moveQualityColor = "#ffcc00"; // Found Mate
+                    } else {
+                        moveQuality = "?? Blunder"; moveQualityColor = "#ff3333"; // Blundered into Mate
+                    }
+                } else if (Math.abs(prevEval) > 9000 && Math.abs(evalScore) < 9000) {
+                    moveQuality = "?? Missed Mate"; moveQualityColor = "#ff3333";
+                } else if (Math.abs(evalScore) > 9000 && Math.abs(prevEval) > 9000) {
+                    moveQuality = "Forced Mate Sequence"; moveQualityColor = "#cca300";
+                } else if (cpLoss > 200) { moveQuality = "?? Blunder"; moveQualityColor = "#ff3333"; }
+                else if (cpLoss > 100) { moveQuality = "? Mistake"; moveQualityColor = "#ffa64d"; }
+                else if (cpLoss > 50) { moveQuality = "?! Inaccuracy"; moveQualityColor = "#ffff66"; }
+                else if (cpLoss < -50) { moveQuality = "★ Great Move"; moveQualityColor = "#66ccff"; }
+                else { moveQuality = "Good Move"; moveQualityColor = "#8cd98c"; }
+
+                document.getElementById("move-quality").innerHTML = `<span style="color:${moveQualityColor};">${moveQuality}</span>`;
+            } else if (positionIndex === 0) {
+                document.getElementById("move-quality").innerHTML = `<span style="color:#aaa;">Starting Position</span>`;
+            } else {
+                // Occurs if user skips through moves without waiting for the engine
+                document.getElementById("move-quality").innerHTML = `<span style="color:#aaa;">Analyzing...</span>`;
+            }
+        }
+
+        function updateEvalBar(score) {
+            // Cap visual bar to 8 pawns advantage/disadvantage (+800 to -800)
+            let maxCp = 800;
+            let cappedScore = Math.max(-maxCp, Math.min(maxCp, score));
+            let percent = 50 - (cappedScore / maxCp) * 50;
+            document.getElementById('eval-fill').style.height = percent + "%";
+        }
+
+        // 6. Board Controls
         function updateBoard() {
             board.position(game.fen());
+            analyzePosition();
+            document.getElementById("move-quality").innerHTML = `<span style="color:#aaa;">Thinking...</span>`;
         }
 
         function nextMove() {
@@ -304,7 +497,7 @@
             updateBoard();
         }
 
-        // Allow using keyboard arrows to step through moves
+        // Arrow Key Support
         document.addEventListener('keydown', function(e) {
             if (e.key === 'ArrowRight') nextMove();
             if (e.key === 'ArrowLeft') prevMove();
@@ -314,4 +507,3 @@
     </script>
 </body>
 </html>
-
